@@ -84,7 +84,11 @@ export default function ChatPanel({ embedded = false, fullPage = false }: ChatPa
   const [loading, setLoading] = useState(false);   // hiện 3 chấm chờ
   const [streaming, setStreaming] = useState(false); // khóa nút send khi chờ API
   const [cfg, setCfg] = useState<Config>({ suggestions: [], phone: '', zalo: '' });
-  const bottomRef = useRef<HTMLDivElement>(null);
+  // Khung cuộn tin nhắn. KHÔNG dùng scrollIntoView: lệnh đó cuộn MỌI khung cuộn
+  // tổ tiên, kể cả xuyên ra trang cha chứa iframe. Plugin WordPress đặt iframe cao
+  // 117,65% rồi scale(0.85) trong khung overflow:hidden -> khung đó cuộn được
+  // ~90px, scrollIntoView kéo nó lên: mất header, hở khoảng trắng dưới ô nhập.
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   // Trang chủ "/" vẫn có thể bị website khác nhúng qua iframe (plugin WordPress
   // bản cũ trỏ thẳng về "/" thay vì /embed). Phát hiện lúc chạy để 🎧/📊 mở tab
@@ -104,7 +108,8 @@ export default function ChatPanel({ embedded = false, fullPage = false }: ChatPa
   }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, [messages, loading]);
 
   // Gom hỏi-đáp cả phiên -> 1 tin Telegram tổng hợp khi khách rời/im lặng 10'.
@@ -256,7 +261,7 @@ export default function ChatPanel({ embedded = false, fullPage = false }: ChatPa
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto bg-gray-50">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto bg-gray-50">
         <div className={`p-4 space-y-3 ${fullPage ? `sm:px-6 sm:py-6 ${center}` : ''}`}>
           {messages.length === 0 && (
             <div className={`text-center text-gray-500 ${fullPage ? 'text-sm sm:text-base mt-6 sm:mt-14' : 'text-sm mt-4'}`}>
@@ -306,7 +311,6 @@ export default function ChatPanel({ embedded = false, fullPage = false }: ChatPa
               </div>
             </div>
           )}
-          <div ref={bottomRef} />
         </div>
       </div>
 
