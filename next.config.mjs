@@ -9,7 +9,9 @@ const nextConfig = {
   },
   experimental: {
     outputFileTracingIncludes: {
-      '/api/chat': ['./data.md', './persona.md', './index.json'],
+      // + data/**/Tablen SSOT - *.md: kien thuc cot loi nap nguyen van vao prompt (lib/ssot.ts),
+      // doc bang fs luc runtime nen phai khai ro de Vercel dong goi theo.
+      '/api/chat': ['./data.md', './persona.md', './index.json', './data/**/Tablen SSOT - *.md'],
       // api/slide doc thu muc public/images bang readdirSync luc runtime (duong dan
       // dong, khong the trace tinh) -> Vercel khong tu dong dong goi vao ham serverless
       // -> existsSync tra false -> mang anh rong. Phai khai ro de bundle theo.

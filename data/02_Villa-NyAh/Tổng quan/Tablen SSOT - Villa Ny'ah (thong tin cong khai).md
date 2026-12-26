@@ -102,4 +102,4 @@ A: Dạ, mẫu Villa Sông xây **1 trệt 2 lầu** trên lô đất chuẩn **
 
 ## 10. Giá, pháp lý, tiến độ
 
-Thông tin giá bán, pháp lý từng căn, tiến độ xây dựng và bàn giao của Villa Ny'ah chưa có trong dữ liệu công khai này. Khi khách hỏi, mời khách để lại số điện thoại hoặc gọi hotline để bộ phận kinh doanh Nhã Đạt tư vấn trực tiếp; không tự đưa ra con số.
+Giá bán, pháp lý từng căn, tiến độ xây dựng và bàn giao của Villa Ny'ah sẽ được bộ phận kinh doanh Nhã Đạt tư vấn trực tiếp. Khi khách hỏi, nói rằng em sẽ nhờ bộ phận kinh doanh gửi thông tin chính xác nhất, và mời khách để lại số điện thoại hoặc gọi hotline; không tự đưa ra con số, không nói "chưa có trong dữ liệu".

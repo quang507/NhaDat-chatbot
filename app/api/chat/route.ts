@@ -5,6 +5,7 @@ import path from 'path';
 import { getPersona } from '@/lib/admin';
 import { writeLog, extractPhone } from '@/lib/logs';
 import { loadIndex, retrieve, isVillaNyahQuery } from '@/lib/rag';
+import { ssotBlock, isSsotChunk } from '@/lib/ssot';
 import { detectRouteIntent, getDrivingRoute, routeSummaryToPrompt } from '@/lib/maps';
 import { detectUnit, unitContext, getGeneralUnsoldContext, isGeneralUnsoldQuery } from '@/lib/units';
 import Anthropic from '@anthropic-ai/sdk';
@@ -94,6 +95,15 @@ async function buildPrompt(message: string, profile?: string, topic: Topic = 'bo
     console.warn('Unit lookup failed:', e);
   }
 
+  // KẾT HỢP: file "Tablen SSOT - *" nạp nguyên văn mọi lượt (kiến thức cốt lõi, mới
+  // nhất), phần dữ liệu lớn còn lại (QnA, bảng giá, mô tả ảnh) vẫn truy hồi qua RAG.
+  let ssot = { text: '', projects: new Set<string>() };
+  try {
+    ssot = await ssotBlock(topic);
+  } catch (e) {
+    console.warn('SSOT load failed:', e);
+  }
+
   try {
     const index = await loadIndex();
     if (index && index.chunks.length) {
@@ -103,14 +113,17 @@ async function buildPrompt(message: string, profile?: string, topic: Topic = 'bo
       // Câu hỏi nối tiếp ("giá bao nhiêu?") không nhắc tên dự án -> gắn tên Villa Ny'ah
       // vào câu truy vấn để không lấy nhầm số liệu của Ny'ah Phú Định.
       if (villaTopic && !isVillaNyahQuery(ragQuery)) ragQuery = `Villa Ny'ah: ${ragQuery}`;
-      const chunks = await retrieve(ragQuery, index, chunkCount, 0, {
+      // Đã có nguyên văn SSOT Villa Ny'ah trong prompt thì không cần dành chỗ nữa.
+      const retrieved = await retrieve(ragQuery, index, chunkCount + (ssot.text ? 3 : 0), 0, {
         projects: 'both',
-        ensureVilla: topic === 'both' && !unitContextStr ? 3 : 0,
+        ensureVilla: topic === 'both' && !unitContextStr && !ssot.projects.has('villa') ? 3 : 0,
       });
+      // Bỏ đoạn RAG trùng với file SSOT đã nạp nguyên văn (khỏi lặp, đỡ tốn token).
+      const chunks = (ssot.text ? retrieved.filter(c => !isSsotChunk(c)) : retrieved).slice(0, chunkCount);
       const data = chunks.join('\n\n');
       return {
         // routeContext ĐẶT TRƯỚC persona: llama hay bỏ qua số khi bị vùi dưới data RAG.
-        text: `${routeContext}${persona}${profileNote}${timeContext}${unitContextStr}${SOURCE_RULE}\n\n=== DỮ LIỆU LIÊN QUAN ===\n${data}`,
+        text: `${routeContext}${persona}${profileNote}${timeContext}${unitContextStr}${SOURCE_RULE}${ssot.text}\n\n=== DỮ LIỆU LIÊN QUAN ===\n${data}`,
         usedRag: true,
         routeAnswer,
       };
@@ -124,7 +137,7 @@ async function buildPrompt(message: string, profile?: string, topic: Topic = 'bo
   const data = await readRepoFile('data.md');
   const truncated = data.length > limit ? data.slice(0, limit) + '\n\n[... dữ liệu đã được rút ngắn để tránh quá tải API ...]' : data;
   return {
-    text: `${routeContext}${persona}${profileNote}${timeContext}${unitContextStr}${SOURCE_RULE}\n\n=== DỮ LIỆU ===\n${truncated}`,
+    text: `${routeContext}${persona}${profileNote}${timeContext}${unitContextStr}${SOURCE_RULE}${ssot.text}\n\n=== DỮ LIỆU ===\n${truncated}`,
     usedRag: false,
     routeAnswer,
   };
