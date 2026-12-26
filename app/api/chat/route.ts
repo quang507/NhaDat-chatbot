@@ -4,7 +4,7 @@ import { readFile } from 'fs/promises';
 import path from 'path';
 import { getPersona } from '@/lib/admin';
 import { writeLog, extractPhone } from '@/lib/logs';
-import { loadIndex, retrieve } from '@/lib/rag';
+import { loadIndex, retrieve, isVillaNyahQuery } from '@/lib/rag';
 import { detectRouteIntent, getDrivingRoute, routeSummaryToPrompt } from '@/lib/maps';
 import { detectUnit, unitContext, getGeneralUnsoldContext, isGeneralUnsoldQuery } from '@/lib/units';
 import Anthropic from '@anthropic-ai/sdk';
@@ -38,7 +38,9 @@ async function readRepoFile(name: string): Promise<string> {
 }
 
 // Build system prompt nhỏ gọn: persona + chỉ các đoạn liên quan tới câu hỏi
-async function buildPrompt(message: string, profile?: string): Promise<{ text: string; usedRag: boolean; routeAnswer?: string }> {
+// villaTopic: cuộc trò chuyện đang nói về Villa Ny'ah (câu này hoặc vài câu trước nhắc
+// đích danh) -> truy hồi dữ liệu Villa Ny'ah, và không trả lộ trình cố định về Phú Định.
+async function buildPrompt(message: string, profile?: string, villaTopic = false): Promise<{ text: string; usedRag: boolean; routeAnswer?: string }> {
   const persona = await getPersona();
   const profileNote = profile?.trim()
     ? `\n\nTHÔNG TIN ĐÃ BIẾT VỀ KHÁCH (dùng để cá nhân hóa, đừng hỏi lại thứ đã biết):\n${profile.trim()}`
@@ -59,7 +61,7 @@ async function buildPrompt(message: string, profile?: string): Promise<{ text: s
   let routeAnswer: string | undefined;
   try {
     const { isRoute, origin } = detectRouteIntent(message);
-    if (isRoute && origin) {
+    if (isRoute && origin && !villaTopic) {
       const route = await getDrivingRoute(origin);
       if (route) {
         routeContext = routeSummaryToPrompt(route);
@@ -93,6 +95,9 @@ async function buildPrompt(message: string, profile?: string): Promise<{ text: s
       // Gemini là LLM chính (context window lớn) → lấy 12 chunks.
       // Groq chỉ là backup nên dùng chung 12 chunks (nếu fallback sang Groq thì TPM vẫn đủ vì chunk đã nhỏ).
       const chunkCount = 12;
+      // Câu hỏi nối tiếp ("giá bao nhiêu?") không nhắc tên dự án -> gắn tên Villa Ny'ah
+      // vào câu truy vấn để không lấy nhầm số liệu của Ny'ah Phú Định.
+      if (villaTopic && !isVillaNyahQuery(ragQuery)) ragQuery = `Villa Ny'ah: ${ragQuery}`;
       const chunks = await retrieve(ragQuery, index, chunkCount);
       const data = chunks.join('\n\n');
       return {
@@ -181,7 +186,16 @@ export async function POST(req: NextRequest) {
       { role: 'user', parts: [{ text: message }] },
     ];
 
-    const { text: systemText, routeAnswer } = await buildPrompt(message, profile);
+    // Đang nói về Villa Ny'ah nếu câu này nhắc đích danh, hoặc trong 4 tin gần nhất có
+    // nhắc mà câu này không chuyển sang Phú Định.
+    const recentText = (Array.isArray(history) ? history : [])
+      .slice(-4)
+      .map((m: any) => (m && typeof m.content === 'string' ? m.content : ''))
+      .join('\n');
+    const villaTopic =
+      isVillaNyahQuery(String(message)) ||
+      (isVillaNyahQuery(recentText) && !/ph[uú]\s*[dđ][iị]nh|qu[aậ]n\s*8/i.test(String(message)));
+    const { text: systemText, routeAnswer } = await buildPrompt(message, profile, villaTopic);
 
     // Cau hoi chi duong co so lieu Maps that -> tra loi CO DINH, khong cho LLM che so sai.
     if (routeAnswer) {

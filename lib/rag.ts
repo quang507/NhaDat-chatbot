@@ -413,18 +413,25 @@ function revalidateIndexInBackground() {
 }
 
 // ---------- Lọc chunk dùng được, MEMOIZE theo index ----------
-// isJunkChunk (5 regex) + lọc Villa Ny'ah (7 includes) trên hàng nghìn chunk
+// isJunkChunk (5 regex) + phân loại Villa Ny'ah (7 includes) trên hàng nghìn chunk
 // từng chạy lại ở MỌI request dù index bất biến -> tính 1 lần cho mỗi bản index.
-let filteredCache: { src: Index; chunks: Chunk[] } | null = null;
+let filteredCache: { src: Index; chunks: Chunk[]; withVilla: Chunk[] } | null = null;
 
-function getRetrievableChunks(index: Index): Chunk[] {
-  if (filteredCache?.src === index) return filteredCache.chunks;
+// Khách có hỏi ĐÍCH DANH Villa Ny'ah không? Mặc định bot tư vấn Ny'ah Phú Định;
+// chỉ khi câu hỏi nhắc tới Villa Ny'ah / địa danh riêng của nó thì mới mở dữ liệu
+// Villa Ny'ah, để hai dự án không lẫn số liệu của nhau.
+export function isVillaNyahQuery(query: string): boolean {
+  return /villa\s*ny\s*['’]?\s*[aâ]h|villa\s*s[oô]ng|c[aầ]u\s*tr[aà]m|ph[uư][oớ]c\s*l[yý]|c[aầ]n\s*giu[oộ]c|[dđ][iì]nh\s*club|long\s*an|t[aâ]y\s*ninh/i.test(query);
+}
+
+function getRetrievableChunks(index: Index, includeVilla = false): Chunk[] {
+  if (filteredCache?.src === index) return includeVilla ? filteredCache.withVilla : filteredCache.chunks;
 
   // Lọc rác cho index đã build từ trước (index cũ vẫn còn chunk rác vì lúc đó
   // buildIndex chưa lọc). Nhờ vậy không phải build lại index mới thấy tác dụng.
   const sachChunks = index.chunks.filter(c => !isJunkChunk(c.text));
 
-  // Lọc bỏ toàn bộ dữ liệu thuộc dự án Villa Ny'ah
+  // Bản mặc định (Ny'ah Phú Định): bỏ dữ liệu thuộc dự án Villa Ny'ah
   const chunks = sachChunks.filter(c => {
     const text = c.text.toLowerCase();
     const file = (c.file || '').toLowerCase();
@@ -438,8 +445,12 @@ function getRetrievableChunks(index: Index): Chunk[] {
     return true;
   });
 
-  filteredCache = { src: index, chunks };
-  return chunks;
+  // Bản có Villa Ny'ah (khi khách hỏi đích danh): giữ mọi chunk sạch, TRỪ câu Q&A cũ
+  // nói dự án ở "Cần Giuộc, Long An, hoàn thành 2024" - đã lỗi thời so với SSOT.
+  const withVilla = sachChunks.filter(c => !/Villa Ny[’']ah tại huyện Cần Giuộc, tỉnh Long An dự kiến sẽ hoàn thành vào năm 2024/.test(c.text));
+
+  filteredCache = { src: index, chunks, withVilla };
+  return includeVilla ? withVilla : chunks;
 }
 
 function dot(a: number[], b: number[]): number {
@@ -460,7 +471,7 @@ function extractKeywords(query: string): RegExp[] {
     patterns.push(new RegExp(`(?:căn|lô|ô|unit)[^\\d]*${m[1]}\\b|#0*${m[1]}\\b`, 'i'));
 
   // Tên mẫu nhà
-  const modelM = q.match(/\b(cosmo\s*gen\s*\d+|cosmo|fusion|opus|office|villa\s*ny[aâ]h|ny[aâ]h)\b/i);
+  const modelM = q.match(/\b(cosmo\s*gen\s*\d+|cosmo|fusion|opus|office|villa\s*ny['’]?[aâ]h|ny['’]?[aâ]h)\b/i);
   if (modelM) patterns.push(new RegExp(modelM[0].replace(/\s+/g, '\\s*'), 'i'));
  
   // Số căn/lô đứng độc lập không đi kèm từ khoá "căn/lô" (vd: "diện tích 24", "giá 3")
@@ -480,7 +491,9 @@ function extractKeywords(query: string): RegExp[] {
     patterns.push(/Ngô\s*Trần\s*Công\s*Luận|Nhã\s*Đạt/i);
 
   // Dự án / địa điểm
-  if (/phú\s*định|villa|địa\s*chỉ|vị\s*trí|quận|đường/i.test(q))
+  if (isVillaNyahQuery(q))
+    patterns.push(/Villa\s*Ny['’]?ah|Cầu\s*Tràm|Phước\s*Lý|Đình\s*Club|Villa\s*Sông/i);
+  else if (/phú\s*định|địa\s*chỉ|vị\s*trí|quận|đường/i.test(q))
     patterns.push(/Phú\s*Định|Ny'ah|quận\s*8|An\s*Dương\s*Vương/i);
 
   // Giá / tài chính
@@ -521,7 +534,7 @@ export async function retrieve(query: string, index: Index, k = 20, minScore = 0
 
   const keywords = extractKeywords(query);
 
-  const phuDinhChunks = getRetrievableChunks(index);
+  const phuDinhChunks = getRetrievableChunks(index, isVillaNyahQuery(query));
 
   const scored = phuDinhChunks.map(c => {
     let score = 0;

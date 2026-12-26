@@ -1096,7 +1096,7 @@ Q: Ngoài Ny’ah Phú Định, chủ đầu tư còn có dự án nào khác �
 A: Dạ có, bên em có các dự án tại Quận 6 như: Phú Lâm Court (34 căn), Ny’ah Bình Tây (29 căn) và Ny’ah Tân Hóa (9 căn).
 
 Q: Dự án Villa Ny’ah ở Long An khi nào thì hoàn thành?
-A: Dự án Villa Ny’ah tại huyện Cần Giuộc, tỉnh Long An dự kiến sẽ hoàn thành vào năm 2024.
+A: Dạ, Villa Ny’ah nằm tại xã Phước Lý, ven sông Cầu Tràm (trước đây thuộc Cần Giuộc, Long An; từ 1/7/2025 thuộc tỉnh Tây Ninh). Về tiến độ hoàn thành, anh/chị để lại số điện thoại để bộ phận kinh doanh Nhã Đạt cập nhật chính xác cho mình ạ.
 
 Q: Dự án Ny’ah Phú Định có điểm gì đặc biệt về không gian sống không?
 A: Dự án áp dụng công nghệ "thở sạch" cho nhà phố, giúp thổi vào 9,5 triệu lít khí tươi mỗi ngày, mang lại môi trường sống trong lành cho cư dân.
