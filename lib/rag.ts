@@ -417,9 +417,10 @@ function revalidateIndexInBackground() {
 // từng chạy lại ở MỌI request dù index bất biến -> tính 1 lần cho mỗi bản index.
 let filteredCache: { src: Index; chunks: Chunk[]; withVilla: Chunk[] } | null = null;
 
-// Khách có hỏi ĐÍCH DANH Villa Ny'ah không? Mặc định bot tư vấn Ny'ah Phú Định;
-// chỉ khi câu hỏi nhắc tới Villa Ny'ah / địa danh riêng của nó thì mới mở dữ liệu
-// Villa Ny'ah, để hai dự án không lẫn số liệu của nhau.
+// Khách có hỏi ĐÍCH DANH Villa Ny'ah không (tên dự án / địa danh riêng của nó)?
+// Chatbot tư vấn CẢ HAI dự án (retrieve với projects:'both'); hàm này dùng để giữ
+// mạch hội thoại đúng dự án và để slide showroom Phú Định chỉ mở dữ liệu Villa Ny'ah
+// khi được hỏi đích danh.
 export function isVillaNyahQuery(query: string): boolean {
   return /villa\s*ny\s*['’]?\s*[aâ]h|villa\s*s[oô]ng|c[aầ]u\s*tr[aà]m|ph[uư][oớ]c\s*l[yý]|c[aầ]n\s*giu[oộ]c|[dđ][iì]nh\s*club|long\s*an|t[aâ]y\s*ninh/i.test(query);
 }
@@ -515,7 +516,23 @@ export interface ScoredChunk {
 
 // Truy hồi top-K đoạn liên quan nhất - hybrid: vector similarity + keyword boost
 // Trả kèm score để caller có thể áp ngưỡng confidence (tránh slide sai khi query mơ hồ)
-export async function retrieve(query: string, index: Index, k = 20, minScore = 0): Promise<string[]> {
+export interface RetrieveOptions {
+  // 'phuDinh' (mặc định, dùng cho slide showroom Phú Định): dữ liệu Villa Ny'ah chỉ
+  //   được dùng khi câu hỏi nhắc đích danh.
+  // 'both' (chatbot): luôn tìm trên dữ liệu của cả hai dự án.
+  projects?: 'phuDinh' | 'both';
+  // Câu hỏi chung chưa nêu dự án ("dự án ở đâu?"): dành sẵn N chỗ trong kết quả cho
+  // đoạn Villa Ny'ah liên quan nhất, vì dữ liệu Phú Định nhiều gấp bội sẽ chiếm hết
+  // top-K và bot không có gì để trả lời về Villa Ny'ah.
+  ensureVilla?: number;
+}
+
+function isVillaChunk(c: Chunk): boolean {
+  const file = (c.file || '').toLowerCase();
+  return file.startsWith('02_villa-nyah') || /^## 🔖 Thư mục: Villa Ny'ah/.test(c.text);
+}
+
+export async function retrieve(query: string, index: Index, k = 20, minScore = 0, opts: RetrieveOptions = {}): Promise<string[]> {
   const indexDim = index.chunks[0]?.vec?.length || 0;
   let q: number[] = [];
   let isVectorFailed = false;
@@ -534,7 +551,7 @@ export async function retrieve(query: string, index: Index, k = 20, minScore = 0
 
   const keywords = extractKeywords(query);
 
-  const phuDinhChunks = getRetrievableChunks(index, isVillaNyahQuery(query));
+  const phuDinhChunks = getRetrievableChunks(index, opts.projects === 'both' || isVillaNyahQuery(query));
 
   const scored = phuDinhChunks.map(c => {
     let score = 0;
@@ -585,7 +602,7 @@ export async function retrieve(query: string, index: Index, k = 20, minScore = 0
       score += isVectorFailed ? 2 : 0.05;
     }
 
-    return { ...c, score };
+    return { ...c, score, villa: isVillaChunk(c) };
   });
 
   scored.sort((a, b) => b.score - a.score);
@@ -606,11 +623,17 @@ export async function retrieve(query: string, index: Index, k = 20, minScore = 0
   // Lọc trùng lặp văn bản để tránh gửi các đoạn giống hệt nhau làm loãng prompt
   const uniqueTexts: string[] = [];
   const seen = new Set<string>();
+  // Dành chỗ cho Villa Ny'ah (nếu được yêu cầu): phần còn lại lấy theo điểm như cũ.
+  const reserve = Math.max(0, Math.min(opts.ensureVilla ?? 0, k - 1));
+  let villaTaken = 0;
   for (const item of filtered) {
     const normalized = item.text.trim().toLowerCase().replace(/\s+/g, ' ');
     if (!seen.has(normalized)) {
+      // Giữ lại `reserve - villaTaken` chỗ cuối cho đoạn Villa Ny'ah chưa lấy đủ
+      if (!item.villa && uniqueTexts.length >= k - Math.max(0, reserve - villaTaken)) continue;
       seen.add(normalized);
       uniqueTexts.push(item.text);
+      if (item.villa) villaTaken++;
       if (uniqueTexts.length >= k) break;
     }
   }

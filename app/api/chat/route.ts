@@ -38,9 +38,14 @@ async function readRepoFile(name: string): Promise<string> {
 }
 
 // Build system prompt nhỏ gọn: persona + chỉ các đoạn liên quan tới câu hỏi
-// villaTopic: cuộc trò chuyện đang nói về Villa Ny'ah (câu này hoặc vài câu trước nhắc
-// đích danh) -> truy hồi dữ liệu Villa Ny'ah, và không trả lộ trình cố định về Phú Định.
-async function buildPrompt(message: string, profile?: string, villaTopic = false): Promise<{ text: string; usedRag: boolean; routeAnswer?: string }> {
+// Bot tư vấn CẢ HAI dự án. topic cho biết cuộc trò chuyện đang nghiêng về dự án nào:
+// - 'villa': câu này hoặc vài câu trước nhắc đích danh Villa Ny'ah -> gắn tên dự án vào
+//   câu truy vấn nối tiếp, và không trả lộ trình cố định về Phú Định.
+// - 'phuDinh': đang nói về Ny'ah Phú Định.
+// - 'both': chưa rõ dự án -> dành chỗ cho dữ liệu Villa Ny'ah để trả lời được cả hai.
+type Topic = 'villa' | 'phuDinh' | 'both';
+async function buildPrompt(message: string, profile?: string, topic: Topic = 'both'): Promise<{ text: string; usedRag: boolean; routeAnswer?: string }> {
+  const villaTopic = topic === 'villa';
   const persona = await getPersona();
   const profileNote = profile?.trim()
     ? `\n\nTHÔNG TIN ĐÃ BIẾT VỀ KHÁCH (dùng để cá nhân hóa, đừng hỏi lại thứ đã biết):\n${profile.trim()}`
@@ -98,7 +103,10 @@ async function buildPrompt(message: string, profile?: string, villaTopic = false
       // Câu hỏi nối tiếp ("giá bao nhiêu?") không nhắc tên dự án -> gắn tên Villa Ny'ah
       // vào câu truy vấn để không lấy nhầm số liệu của Ny'ah Phú Định.
       if (villaTopic && !isVillaNyahQuery(ragQuery)) ragQuery = `Villa Ny'ah: ${ragQuery}`;
-      const chunks = await retrieve(ragQuery, index, chunkCount);
+      const chunks = await retrieve(ragQuery, index, chunkCount, 0, {
+        projects: 'both',
+        ensureVilla: topic === 'both' && !unitContextStr ? 3 : 0,
+      });
       const data = chunks.join('\n\n');
       return {
         // routeContext ĐẶT TRƯỚC persona: llama hay bỏ qua số khi bị vùi dưới data RAG.
@@ -192,10 +200,16 @@ export async function POST(req: NextRequest) {
       .slice(-4)
       .map((m: any) => (m && typeof m.content === 'string' ? m.content : ''))
       .join('\n');
-    const villaTopic =
-      isVillaNyahQuery(String(message)) ||
-      (isVillaNyahQuery(recentText) && !/ph[uú]\s*[dđ][iị]nh|qu[aậ]n\s*8/i.test(String(message)));
-    const { text: systemText, routeAnswer } = await buildPrompt(message, profile, villaTopic);
+    const isPhuDinh = (t: string) => /ph[uú]\s*[dđ][iị]nh|qu[aậ]n\s*8|cosmo|fusion|opus|air-?max|tr[uư][oơ]ng\s*[dđ][iì]nh\s*h[oộ]i/i.test(t);
+    const msgStr = String(message);
+    const topic: 'villa' | 'phuDinh' | 'both' =
+      isVillaNyahQuery(msgStr) && !isPhuDinh(msgStr) ? 'villa'
+      : isPhuDinh(msgStr) && !isVillaNyahQuery(msgStr) ? 'phuDinh'
+      : isVillaNyahQuery(msgStr) ? 'both' // nhắc cả hai dự án trong một câu
+      : isVillaNyahQuery(recentText) && !isPhuDinh(recentText) ? 'villa'
+      : isPhuDinh(recentText) && !isVillaNyahQuery(recentText) ? 'phuDinh'
+      : 'both';
+    const { text: systemText, routeAnswer } = await buildPrompt(message, profile, topic);
 
     // Cau hoi chi duong co so lieu Maps that -> tra loi CO DINH, khong cho LLM che so sai.
     if (routeAnswer) {
