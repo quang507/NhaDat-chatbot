@@ -20,6 +20,8 @@ const nextConfig = {
       // + slides.json: catalog slide doc bang fs luc runtime.
       '/api/slide': ['./public/images/**/*', './index.json', './image_index.json', './public/data/slides.json'],
       '/api/images': ['./image_index.json'],
+      // config.json: ban du phong khi khong doc duoc GitHub (lib/config.ts)
+      '/api/config': ['./config.json'],
     },
   },
 };
