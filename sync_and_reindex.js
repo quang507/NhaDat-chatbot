@@ -433,9 +433,14 @@ Chi tiết: ${e.title}.${e.desc ? `\nMô tả nội dung (AI nhìn ảnh thật)
   }
 }
 
+// --no-mirror: KHÔNG đụng tới OneDrive (không mirror data/ lẫn ảnh), chỉ lập lại chỉ mục
+// từ data/ đang có trong repo. Dùng cho máy không có OneDrive, vd tác vụ hằng tuần đọc
+// Tablen (deploy/windows/ssot-weekly.ps1) chỉ thêm/sửa file "Tablen SSOT - *.md".
+const NO_MIRROR = process.argv.includes('--no-mirror');
+
 async function main() {
   try {
-    if (!fs.existsSync(ONEDRIVE_DIR)) {
+    if (!NO_MIRROR && !fs.existsSync(ONEDRIVE_DIR)) {
       console.error(`Lỗi: Không tìm thấy thư mục OneDrive: ${ONEDRIVE_DIR}`);
       process.exit(1);
     }
@@ -466,6 +471,9 @@ async function main() {
     }
 
     // 2. Đồng bộ thư mục văn bản OneDrive về Git local (MIRROR: xóa sạch data/ cũ trước khi copy)
+    if (NO_MIRROR) {
+      console.log("2. --no-mirror: bỏ qua đồng bộ OneDrive, dùng data/ hiện có.");
+    } else {
     console.log("2. Đang đồng bộ dữ liệu văn bản từ OneDrive vào Git local...");
     // Đảm bảo nguồn OneDrive có dữ liệu trước khi xóa data/ (tránh xóa nhầm khi OneDrive trống/online-only)
     const srcEntries = fs.readdirSync(ONEDRIVE_DIR);
@@ -473,20 +481,37 @@ async function main() {
       console.error('Lỗi: Thư mục nguồn OneDrive đang trống. Dừng để tránh xóa nhầm dữ liệu.');
       process.exit(1);
     }
+    // File "Tablen SSOT - *.md" do tác vụ đọc Tablen ghi thẳng vào data/ (KHÔNG có
+    // trong OneDrive) -> giữ lại trong RAM rồi ghi trả sau mirror, nếu không mirror xóa mất.
+    const keptSsot = [];
+    if (fs.existsSync(LOCAL_DATA_DIR)) {
+      for (const f of scanDir(LOCAL_DATA_DIR)) {
+        if (path.basename(f).startsWith('Tablen SSOT - ')) {
+          keptSsot.push({ rel: path.relative(LOCAL_DATA_DIR, f), buf: fs.readFileSync(f) });
+        }
+      }
+    }
     // Xóa data/ cũ để loại bỏ folder/file đã bị xóa/đổi tên bên OneDrive (vd: ChatBotData_Upload trùng lặp)
     if (fs.existsSync(LOCAL_DATA_DIR)) {
       fs.rmSync(LOCAL_DATA_DIR, { recursive: true, force: true });
     }
     fs.mkdirSync(LOCAL_DATA_DIR, { recursive: true });
     copyDir(ONEDRIVE_DIR, LOCAL_DATA_DIR);
+    for (const k of keptSsot) {
+      const dest = path.join(LOCAL_DATA_DIR, k.rel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, k.buf);
+    }
+    if (keptSsot.length) console.log(`Giữ lại ${keptSsot.length} file "Tablen SSOT - *" (nguồn Tablen, không có trong OneDrive).`);
     console.log("Đồng bộ thư mục văn bản thành công!");
+    }
 
     // 2b. Đồng bộ hình ảnh từ OneDrive (nếu có)
     const ONEDRIVE_IMAGES_DIR = ONEDRIVE_IMAGES_DIR_GLOBAL;
     const LOCAL_IMAGES_DIR = path.join(__dirname, 'public', 'images');
     const LOCAL_IMAGES_METADATA_FILE = path.join(LOCAL_DATA_DIR, 'generated_images_metadata.md');
     // MIRROR ảnh: ChatBotImages_Upload (OneDrive) -> public/images (xóa cũ rồi copy, để ảnh đã xóa cũng biến mất)
-    if (fs.existsSync(ONEDRIVE_IMAGES_DIR) && fs.readdirSync(ONEDRIVE_IMAGES_DIR).length > 0) {
+    if (!NO_MIRROR && fs.existsSync(ONEDRIVE_IMAGES_DIR) && fs.readdirSync(ONEDRIVE_IMAGES_DIR).length > 0) {
       if (fs.existsSync(LOCAL_IMAGES_DIR)) fs.rmSync(LOCAL_IMAGES_DIR, { recursive: true, force: true });
       fs.mkdirSync(LOCAL_IMAGES_DIR, { recursive: true });
       copyDir(ONEDRIVE_IMAGES_DIR, LOCAL_IMAGES_DIR);
@@ -504,7 +529,7 @@ async function main() {
       console.warn('Cảnh báo: không tái tạo được ảnh minh họa giữ chỗ:', e.message);
     }
     // Sinh metadata ảnh (đường dẫn /images/...) để RAG/slide biết URL ảnh mà chèn vào slide
-    await generateImageMetadata(LOCAL_IMAGES_DIR, LOCAL_IMAGES_METADATA_FILE);
+    if (!NO_MIRROR) await generateImageMetadata(LOCAL_IMAGES_DIR, LOCAL_IMAGES_METADATA_FILE);
 
     // 2c. COMMIT + PUSH data/ và public/images/ lên main NGAY BÂY GIỜ, trước khi đụng tới nhánh
     // chatbot-logs. QUAN TRỌNG: nếu để việc này tới cuối script (sau khi đã checkout sang
