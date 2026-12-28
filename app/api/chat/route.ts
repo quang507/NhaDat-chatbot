@@ -6,6 +6,7 @@ import { getPersona } from '@/lib/admin';
 import { writeLog, extractPhone } from '@/lib/logs';
 import { loadIndex, retrieve, isVillaNyahQuery } from '@/lib/rag';
 import { ssotBlock, isSsotChunk } from '@/lib/ssot';
+import { createDashCleaner } from '@/lib/plain';
 import { detectRouteIntent, getDrivingRoute, routeSummaryToPrompt } from '@/lib/maps';
 import { detectUnit, unitContext, getGeneralUnsoldContext, isGeneralUnsoldQuery } from '@/lib/units';
 import Anthropic from '@anthropic-ai/sdk';
@@ -188,6 +189,8 @@ export async function POST(req: NextRequest) {
     }
 
     const { message, history, profile } = await req.json();
+    // Lọc dấu gạch dài khỏi câu trả lời (xem lib/plain.ts); một bộ lọc cho mỗi lượt trả lời.
+    const cleanDash = createDashCleaner();
     if (!message) return NextResponse.json({ error: 'message is required' }, { status: 400 });
     if (!GEMINI_API_KEY && !ANTHROPIC_API_KEY) {
       return NextResponse.json({ error: 'GEMINI_API_KEY / ANTHROPIC_API_KEY chưa được set trong Vercel Environment Variables' }, { status: 500 });
@@ -331,7 +334,7 @@ export async function POST(req: NextRequest) {
             if (payload === '[DONE]') return true;
             try {
               const json = JSON.parse(payload);
-              const piece = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              const piece = cleanDash(json.candidates?.[0]?.content?.parts?.[0]?.text || '');
               if (piece) {
                 full += piece;
                 controller.enqueue(encoder.encode(piece));
@@ -479,8 +482,9 @@ export async function POST(req: NextRequest) {
               while (r && !r.done) {
                 const ev = r.value;
                 if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') {
-                  full += ev.delta.text;
-                  controller.enqueue(encoder.encode(ev.delta.text));
+                  const piece = cleanDash(ev.delta.text);
+                  full += piece;
+                  if (piece) controller.enqueue(encoder.encode(piece));
                 }
                 // Cùng ngưỡng với Gemini/Groq: đã có chữ mà im 8s -> chốt.
                 r = await nextOrIdle(full ? 8000 : 25000);
@@ -586,7 +590,7 @@ export async function POST(req: NextRequest) {
               if (payload === '[DONE]') return true;
               try {
                 const json = JSON.parse(payload);
-                const piece = json.choices?.[0]?.delta?.content || '';
+                const piece = cleanDash(json.choices?.[0]?.delta?.content || '');
                 if (piece) {
                   full += piece;
                   controller.enqueue(encoder.encode(piece));
