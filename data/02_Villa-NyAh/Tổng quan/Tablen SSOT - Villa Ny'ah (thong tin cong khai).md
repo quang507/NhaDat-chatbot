@@ -5,10 +5,10 @@
 
 ## 1. Villa Ny'ah là gì?
 
-Villa Ny'ah là khu nhà ở compound ven sông Cầu Tràm do Nhã Đạt phát triển, gồm **283 căn nhà** (số chốt ngày 26/12/2026), trong đó có dòng nhà **Villa Sông** hướng ra sông. Tinh thần của dự án gói trong hai chữ **"Sống giao thoa"**: giao thoa giữa phố thị và thiên nhiên, giữa khoảng riêng của mỗi gia đình và sự gắn kết của một cộng đồng.
+Villa Ny'ah là khu nhà ở compound ven sông Cầu Tràm do Nhã Đạt phát triển, gồm **273 căn nhà** (số chốt ngày 27/12/2026), trong đó có dòng nhà **Villa Sông** hướng ra sông. Tinh thần của dự án gói trong hai chữ **"Sống giao thoa"**: giao thoa giữa phố thị và thiên nhiên, giữa khoảng riêng của mỗi gia đình và sự gắn kết của một cộng đồng.
 
 Q: Villa Ny'ah có bao nhiêu căn?
-A: Dạ, Villa Ny'ah có tổng cộng **283 căn nhà** trong khu compound ven sông Cầu Tràm, cùng chia sẻ 2 Đình Club và dải tiện ích cảnh quan ven sông rộng 20m ạ.
+A: Dạ, Villa Ny'ah có tổng cộng **273 căn nhà** trong khu compound ven sông Cầu Tràm, cùng chia sẻ 2 Đình Club và dải tiện ích cảnh quan ven sông rộng 20m ạ.
 
 ## 2. Ý nghĩa tên gọi và triết lý
 
@@ -74,7 +74,7 @@ Trẻ nhỏ lớn lên giữa thiên nhiên và những tình bạn thân thuộ
 
 Clubhouse của Villa Ny'ah được gọi là **Đình Club**. Chữ "Đình" gợi nhắc ngôi đình làng thân thuộc, nơi mọi người gặp gỡ, sẻ chia và cùng gìn giữ không gian chung; chữ "Club" mang sắc thái trẻ trung, năng động, cởi mở.
 
-- Villa Ny'ah có **2 Đình Club** dùng chung cho 283 căn nhà.
+- Villa Ny'ah có **2 Đình Club** dùng chung cho 273 căn nhà.
 - Mỗi Đình nằm ở vị trí đẹp nhất nhì khu nhà: **view sông**, cạnh đường cảnh quan ven sông rộng **20m**, từ đây tiếp cận đầy đủ tiện ích và cảnh quan của Villa Ny'ah.
 - Đến và đi bằng đường rộng **12m**, có khu đậu xe hơi và xe máy gần đó, đón khách lịch sự và tiện lợi.
 - Thiết kế vừa truyền thống vừa hiện đại: nhà 1 tầng, mái nghiêng nhẹ, **thoáng 3 mặt với tầm nhìn 270 độ**, tràn ánh sáng và gió tự nhiên; có vách ngăn kéo xuống để dùng máy lạnh hoàn toàn khi trời nóng.
